@@ -8,6 +8,7 @@ import statistics
 import matplotlib.pyplot as plt
 import numpy as np
 import math
+import csv
 
 def export_sequences(
     partition: str,
@@ -53,7 +54,15 @@ def export_sequences(
     sequences = [r["seq"] for r in results]
 
     # Filter out sequences with any silence (class or octave is None)
-    sequences = [seq for seq in sequences if all(fact["class"] is not None and fact["octave"] is not None for fact in seq)]
+    sequences = [
+        seq for seq in sequences
+        if all(
+            isinstance(fact, dict)
+            and fact.get("class") is not None
+            and fact.get("octave") is not None
+            for fact in seq
+        )
+    ]
 
     # If output_dir is provided, save JSON file
     if output_dir is not None:
@@ -274,6 +283,51 @@ def plot_occurrences_3d(
     ax2.set_zticklabels([str(v) for v in tick_vals])
 
     plt.show()
+
+def save_occurrences_matrix_to_csv(
+    pitch_values: List[float],
+    occurrences_matrix: List[List[int]],
+    output_file: str
+) -> None:
+    """
+    Save the occurrences matrix to a CSV file.
+    Rows correspond to sequences, columns to pitch distances.
+
+    Args:
+        pitch_values: list of pitch distance values (column headers)
+        occurrences_matrix: 2D list of occurrences (rows=sequences, cols=pitch distances)
+        output_file: path to the CSV file
+    """
+    with open(output_file, mode='w', newline='', encoding='utf-8') as csvfile:
+        writer = csv.writer(csvfile)
+        # Write header
+        writer.writerow(["Sequence Index"] + [f"Pitch Distance {pd}" for pd in pitch_values])
+        # Write data rows
+        for seq_idx, row in enumerate(occurrences_matrix):
+            writer.writerow([seq_idx] + row)
+    print(f"Occurrences matrix saved to: {output_file}")
+
+def load_occurrences_matrix_from_csv(
+    input_file: str
+) -> Tuple[List[float], List[List[int]]]:
+    """
+    Load the occurrences matrix from a CSV file.
+    Returns pitch values and occurrences matrix.
+
+    Args:
+        input_file: path to the CSV file
+
+    Returns:
+        Tuple of (pitch_values, occurrences_matrix)
+    """
+    with open(input_file, mode='r', newline='', encoding='utf-8') as csvfile:
+        reader = csv.reader(csvfile)
+        header = next(reader)
+        pitch_values = [float(h.split()[-1]) for h in header[1:]]  # Skip "Sequence Index"
+        occurrences_matrix = []
+        for row in reader:
+            occurrences_matrix.append([int(val) for val in row[1:]])  # Skip sequence index
+    return pitch_values, occurrences_matrix
 
 # if __name__ == "__main__":
 #     partition = "10361_Belle_nous_irons_dans_tes_verts_prs.mei"
